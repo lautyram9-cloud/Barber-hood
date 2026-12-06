@@ -262,3 +262,22 @@ test.describe('costos solo para el dueño (etapa 11)', () => {
     expect(log.selects.ingresos).not.toMatch(/(^|,)(\*|costo_unit)(,|$)/);
   });
 });
+
+test('#reservar: la dirección limpia /reservar/ lleva a la reserva, y la vieja #reservar sigue andando', async ({ page, request }) => {
+  await page.clock.setFixedTime(NOW);
+  const info = {
+    barberos: DATA.barberos!.filter((b) => b.activo).map((b) => ({ id: b.id, nombre: b.nombre, slot_min: b.slot_min })),
+    servicios: DATA.servicios!.filter((s) => s.activo).map((s) => ({ id: s.id, nombre: s.nombre, precio: s.precio, dur: s.duracion_min })),
+    horarios: DATA.horarios!.map((h) => ({ dia: h.dia, desde: h.desde, hasta: h.hasta })), ocupados: [],
+  };
+  await mockSupabase(page, DATA, OWNER, NOW, { 'rpc public_info': info });
+  await page.goto('reservar/');
+  await expect(page.getByRole('heading', { name: 'Reservá tu turno' })).toBeVisible();
+  await expect(page).toHaveURL(/\/Barber-hood\/#reservar$/);
+  // La vista previa al compartir sale de las etiquetas de la página corta (el programa de WhatsApp no ejecuta JavaScript).
+  const html = await (await request.get('reservar/')).text();
+  expect(html).toContain('property="og:title" content="Reservá tu turno · Barber Hood"');
+  expect(html).toMatch(/property="og:image" content="https:\/\/[^"]+\/icon-512\.png"/);
+  await page.goto('#reservar'); // la dirección vieja
+  await expect(page.getByRole('heading', { name: 'Reservá tu turno' })).toBeVisible();
+});
