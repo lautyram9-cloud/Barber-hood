@@ -1,13 +1,34 @@
 # Rediseño premium de Barber Hood — estado para continuar en otro chat
 
-Actualizado: 2026-11-13. Rama principal: `main` (PR #1 y PR #5 fusionados). CI en verde. **Corte final hecho**: la nueva está en la raíz del sitio y la estable en `/legacy/`.
+Actualizado: 2026-12-11. Rama principal: `main` (PR #1 a #22 fusionados). CI en verde. **Corte final hecho**: la nueva está en la raíz del sitio y la estable en `/legacy/`.
 
 ## Mensaje para pegar al empezar el chat nuevo
 
 > Seguimos con el rediseño de Barber Hood (repo lautyram9-cloud/Barber-hood). Leé primero
 > `docs/CONTINUAR-EN-OTRO-CHAT.md`, `docs/AUDITORIA-Y-PLAN.md` y `docs/PUBLICACION.md`.
 > La migración a React + TypeScript + Tailwind está completa en `web/` y probada con paridad.
-> Siguiente paso: [escribir acá lo que quieras hacer].
+> Estado y pendientes: sección "Estado al 2026-12-11" de ese archivo. Siguiente paso: [escribir acá lo que quieras hacer].
+
+## Estado al 2026-12-11 (leer primero)
+
+- **Base de datos:** las etapas SQL 3 a 18 están ejecutadas y verificadas en solo lectura (el dueño ejecutó 16, 17 y 18 el 2026-12-11; se comprobó
+  que existen `negocio`, `horarios_barbero`, `barberos.horario_propio`, `guardar_horarios_barbero`, `cobrar_turno` de 4 argumentos y que `public_info`
+  devuelve `negocio` y `horarios_barbero`). Proyecto Supabase: `gbrutjlhdcnnlghoaxlu`.
+- **Pruebas:** `npm run check` = 527 pruebas unitarias/paridad; e2e = 184 (iPhone, iPad, escritorio; 11 omitidas). Los e2e corren contra `web/dist`:
+  hay que correr `npm run build` antes de `npx playwright test --trace off`, o prueban una versión vieja.
+- **Pendiente, en orden sugerido:**
+  1. Meter `negocio` y `horarios_barbero` en la copia de seguridad: `TABLAS_RESPALDO` (`web/src/domain/ajustes.ts`) y la lista de la función
+     `restaurar_respaldo` (etapa10) deben coincidir (un test lo compara); requiere un SQL nuevo, mostrarlo antes.
+  2. Sin respuesta del dueño: sacar los enlaces "Abrir versión estable" (la estable ya no carga); botón copiar link de reservas + QR para imprimir;
+     link corto para Instagram (se le recomendó un acortador gratis con título "Reservá tu turno"; en el perfil igual se ve la URL, el título solo sale en la lista).
+  3. Barbero que edite su propio horario; bloqueos por fecha (vacaciones); "Propina" cuenta como ingreso con comisión 100% (no suma ganancia al dueño).
+  4. Lo no probado nunca en real: iPhone/Safari, primer aviso push de sábado 22:00, vista previa de WhatsApp, cobro con propina en Supabase real.
+- **Cómo se trabaja con el dueño** (iPad/iPhone, sin terminal): él ejecuta cada SQL en el SQL Editor; yo solo hago consultas de lectura (Supabase MCP,
+  `execute_sql`). Flujo: construir → probar (`npm run check` + e2e) → push a la rama de la sesión → abrir PR con `gh api` (no hay `gh pr`; GraphQL
+  está bloqueado) → suscribirse al PR → informar CI → el dueño fusiona. SQL nuevo: probarlo en PGlite 0.2.17 (la 0.3.x rompe `raise exception`),
+  mostrarlo al dueño con `SendUserFile` y NO ejecutarlo. La app debe tolerar que el SQL nuevo aún no esté aplicado.
+- **Code o chat normal:** para seguir tocando este repo conviene **Claude Code** (acceso a los archivos, pruebas y GitHub); el chat normal sirve
+  para dudas, ideas y para redactar textos, pero no puede probar ni subir cambios.
 
 ## Qué hay hoy
 
