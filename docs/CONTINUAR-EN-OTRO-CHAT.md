@@ -74,9 +74,13 @@ y reserva pública `#reservar`.
   otra persona" y botón para empezar de cero; bloque "Dónde estamos" (dirección + Cómo llegar) y "Dejanos tu reseña". Se cargan en
   Ajustes → Ubicación y reseñas. Requiere `supabase/etapa16-negocio.sql` (tabla `negocio` + `public_info`); sin ese SQL la reserva
   funciona igual y Ajustes avisa que falta. La tabla `negocio` todavía NO está en la copia de seguridad.
-- PENDIENTE (parte B): horario y días de trabajo POR BARBERO (Ajustes) respetados por la reserva. Plan: `barberos.horario_propio` +
-  tabla `horarios_barbero`, RPC `guardar_horarios_barbero`, `public_info` con sus horarios, `reservar_publico` validando por barbero,
-  y `horariosBarbero` (logic.ts) usando el horario propio si existe. Incluir también estas tablas en la copia de seguridad.
+- HECHO (parte B, PR "horario y días por barbero"): Ajustes → Barberos y comisión → cada ficha tiene "Horario propio" (interruptor + 7 días).
+  Apagado = usa el general; encendido = solo los días/tramos cargados (día sin cargar = libre, NO hereda el general). Lo respetan la
+  agenda (`horariosBarbero` en logic.ts) y la reserva pública. Requiere `supabase/etapa17-horarios-por-barbero.sql` (después de etapa16):
+  columna `barberos.horario_propio`, tabla `horarios_barbero`, RPC `guardar_horarios_barbero`, `public_info` y `reservar_publico`
+  nuevos. Sin ese SQL la app sigue andando (la tabla se lee como opcional y sin tiempo real). PENDIENTE: `negocio` y `horarios_barbero`
+  aún NO están en la copia de seguridad (`TABLAS_RESPALDO` y `restaurar_respaldo` deben cambiarse juntos); el barbero no edita su
+  propio horario (solo el dueño); no hay bloqueos por fecha (vacaciones).
 
 **Pedido del dueño en 5 partes (en curso):**
 1. HECHO (PR parte 1): pestaña **Sueldos** (= Comisiones + Barberos; `#/bar` y `#/com` redirigen), editar nombre/minutos/usuario

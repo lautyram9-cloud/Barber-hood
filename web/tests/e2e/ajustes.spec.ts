@@ -248,3 +248,29 @@ test.describe('Ajustes: ubicación y reseñas del negocio', () => {
     expect(log.bodies[0]).toMatchObject({ op: 'POST negocio', body: { id: 1, direccion: 'Av. Belgrano 123, Salta', maps_url: 'https://maps.app.goo.gl/abc', resena_url: 'https://g.page/r/abc/review' } });
   });
 });
+
+test('Ajustes: horario propio de un barbero (se guarda solo el suyo y se puede volver al general)', async ({ page }) => {
+  const log = await entrar(page, 'aj', { 'rpc guardar_horarios_barbero': null });
+  const b = DATA.barberos!.find((x) => x.activo)!;
+  await abrir(page, 'Barberos y comisión');
+  const sw = page.getByRole('switch', { name: `Horario propio de ${b.nombre}` });
+  await expect(sw).not.toBeChecked();
+  await sw.check();
+  await page.getByLabel(`${b.nombre} trabaja el Sáb`).uncheck();
+  await page.getByLabel(`Horario de ${b.nombre} el Lun`).fill('mal');
+  await page.getByRole('button', { name: `Guardar horario de ${b.nombre}` }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Revisá el horario de Lun' })).toBeVisible();
+  expect(log.bodies).toEqual([]);
+  await page.getByLabel(`Horario de ${b.nombre} el Lun`).fill('16:00-20:00');
+  await page.getByRole('button', { name: `Guardar horario de ${b.nombre}` }).click();
+  await expect(page.getByRole('status').filter({ hasText: `Horario de ${b.nombre} guardado` })).toBeVisible();
+  const body = log.bodies[0].body as { p_barbero: string; p_propio: boolean; p: { dia: number; desde: string; hasta: string }[] };
+  expect(log.bodies[0].op).toBe('rpc guardar_horarios_barbero');
+  expect(body.p_barbero).toBe(b.id); expect(body.p_propio).toBe(true);
+  expect(body.p.filter((x) => x.dia == 1)).toEqual([{ dia: 1, desde: '16:00', hasta: '20:00' }]);
+  expect(body.p.some((x) => x.dia == 6), 'el sábado desmarcado no se manda').toBe(false);
+  await sw.uncheck();
+  await page.getByRole('button', { name: 'Usar el horario general' }).first().click();
+  await expect(page.getByRole('status').filter({ hasText: 'vuelve al horario general' })).toBeVisible();
+  expect(log.bodies[1].body).toEqual({ p_barbero: b.id, p_propio: false, p: [] });
+});

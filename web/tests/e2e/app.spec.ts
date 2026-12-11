@@ -335,3 +335,29 @@ test.describe('#reservar: pantalla final y datos del negocio', () => {
     await expect(page.getByRole('link', { name: 'Cómo llegar' })).toHaveCount(0);
   });
 });
+
+test('#reservar: con horario propio, el cliente ve solo los horarios del barbero elegido', async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  const activos = DATA.barberos!.filter((b) => b.activo);
+  const ana = activos[0];
+  const info = {
+    barberos: activos.map((b) => ({ id: b.id, nombre: b.nombre, slot_min: 60, propio: b.id == ana.id })),
+    servicios: DATA.servicios!.filter((s) => s.activo).map((s) => ({ id: s.id, nombre: s.nombre, precio: s.precio, dur: 60 })),
+    horarios: [1, 2, 3, 4, 5, 6, 0].map((dia) => ({ dia, desde: '10:00', hasta: '12:00' })),
+    horarios_barbero: [1, 2, 3, 4, 5, 6, 0].map((dia) => ({ b: ana.id, dia, desde: '18:00', hasta: '20:00' })), ocupados: [],
+  };
+  await mockSupabase(page, DATA, OWNER, NOW, { 'rpc public_info': info });
+  await page.goto('#reservar');
+  await page.getByRole('button', { name: new RegExp('^' + info.servicios[0].nombre + ' ·') }).click();
+  await page.locator('button[aria-pressed]', { hasText: ana.nombre }).click();
+  await page.getByLabel('Elegir otra fecha').fill('2026-11-16');
+  const horas = page.getByRole('group', { name: 'Horarios' }).getByRole('button');
+  await expect(horas.first()).toBeVisible();
+  const propias = (await horas.allTextContents()).map((t) => t.trim());
+  expect(propias.every((h) => h >= '18:00' && h < '20:00'), propias.join()).toBe(true);
+  await page.locator('button[aria-pressed]', { hasText: activos[1].nombre }).click();
+  await expect(horas.first()).toHaveText(/^\s*10:00/);
+  const generales = (await horas.allTextContents()).map((t) => t.trim());
+  expect(generales.length).toBeGreaterThan(0);
+  expect(generales.every((h) => h >= '10:00' && h < '12:00'), generales.join()).toBe(true);
+});

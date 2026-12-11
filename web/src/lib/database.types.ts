@@ -10,7 +10,7 @@ export interface Rows {
   adelantos: { id: string; barbero_id: string; created_at: string; fecha: string; liquidacion_id: string | null; medio_pago: string; monto: Num; nota: string | null };
   asistencia: { id: string; barbero_id: string; estado: string; fecha: string; hora: string | null };
   audit_logs: { id: number; antes: unknown; fecha: string; fila: unknown; op: string | null; tabla: string | null; usuario: string | null };
-  barberos: { id: string; activo: boolean; comision_pct: Num | null; created_at: string; nombre: string; slot_min: number; user_id: string | null; foto?: string | null };
+  barberos: { id: string; activo: boolean; comision_pct: Num | null; created_at: string; nombre: string; slot_min: number; user_id: string | null; foto?: string | null; horario_propio?: boolean };
   caja_mov: { id: string; caja_id: string; concepto: string; creado_por: string | null; created_at: string; monto: Num; tipo: string };
   cajas: { id: string; abierta_por: string | null; apertura_at: string; cerrada_por: string | null; cierre_at: string | null; contado: Num | null; diferencia: Num | null; esperado: Num | null; estado: string; notas: string | null; saldo_inicial: Num };
   clientes: { id: string; created_at: string; nombre: string; observaciones: string | null; preferencias: string | null; telefono: string | null };
@@ -18,6 +18,7 @@ export interface Rows {
   dueno_mov: { id: string; concepto: string; created_at: string; fecha: string; monto: Num; tipo: string };
   gastos: { id: string; concepto: string; creado_por: string | null; created_at: string; fecha: string; medio_pago: string; monto: Num; tipo: string };
   horarios: { id: string; desde: string; dia: number; hasta: string };
+  horarios_barbero: { id: string; barbero_id: string; dia: number; desde: string; hasta: string };
   ingresos: {
     id: string; barbero_id: string | null; cantidad: number; cliente: string | null; cliente_id: string | null; cobrado: boolean;
     cobrado_at: string | null; comision_monto: Num | null; comision_pct: Num; concepto: string; costo_unit?: Num; creado_por: string | null;
@@ -52,9 +53,11 @@ export interface CajaResumen {
 
 /** Respuesta de la RPC public_info (link #reservar). */
 export interface PublicInfo {
-  barberos: { id: string; nombre: string; slot_min: number; foto?: string | null }[];
+  barberos: { id: string; nombre: string; slot_min: number; foto?: string | null; propio?: boolean }[];
   servicios: { id: string; nombre: string; precio: Num; dur: number | null }[];
   horarios: { dia: number; desde: string; hasta: string }[];
+  /** Horarios propios de los barberos que tienen (etapa 17). Puede faltar si la base todavía no lo tiene. */
+  horarios_barbero?: { b: string; dia: number; desde: string; hasta: string }[];
   ocupados: { i: string; f: string; b: string | null }[];
   /** Datos del negocio que carga el dueño (etapa 16). Puede faltar si la base todavía no lo tiene. */
   negocio?: Negocio | null;

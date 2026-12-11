@@ -49,6 +49,16 @@ export function filasHorario(form: Record<number, { abierto: boolean; tramos: st
   }
   return { filas };
 }
+/** Formulario de horario semanal (un renglón por día) a partir de un horario cargado. */
+export const formHorario = (h: Horario, propio = false) => Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((x) => { const t = propio ? (h[x] || []).map((r) => r.join('-')).join(', ') : textoTramos(h, x); return [x, { abierto: !!t, tramos: t }]; })) as Record<number, { abierto: boolean; tramos: string }>;
+/** Guarda el horario propio de un barbero (o lo desactiva: vuelve al general). Función de la base: solo el dueño, todo o nada. */
+export const guardarHorariosBarbero = (db: Db, barbero: string, propio: boolean, filas: { dia: number; desde: string; hasta: string }[]) =>
+  ok(db.rpc('guardar_horarios_barbero', { p_barbero: barbero, p_propio: propio, p: propio ? filas : [] }));
+/** Resumen corto de los días que atiende un barbero: "Lun a Vie · Sáb" o "Sin días cargados". */
+export function resumenDias(h: Horario) {
+  const dias = ORDEN_DIAS.filter((x) => (h[x] ?? []).length);
+  return dias.length ? dias.map((x) => DIAS[x]).join(' · ') : 'No trabaja ningún día';
+}
 export const guardarHorarios = (db: Db, filas: { dia: number; desde: string; hasta: string }[]) => ok(db.rpc('guardar_horarios', { p: filas }));
 
 // ---------- Barberos y comisiones ----------
