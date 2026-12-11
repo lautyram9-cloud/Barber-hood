@@ -85,6 +85,20 @@ export function validarServicio(n: string, precio: string, pct: string, dur: str
 }
 export const editarServicio = (db: Db, id: string, n: string, precio: string, pct: string, dur: string) =>
   ok(db.from('servicios').update({ nombre: n.trim(), precio: +precio || 0, comision_pct: +pct || 0, duracion_min: dur === '' ? null : +dur }).eq('id', id));
+// ---------- Datos del negocio para la página de reservas (etapa 16) ----------
+export interface FormNegocio { direccion: string; maps: string; resena: string }
+/** Valida lo que carga el dueño. Los links tienen que ser https (la base también lo exige). */
+export function validarNegocio(x: FormNegocio) {
+  if (x.direccion.trim().length > 200) return 'La dirección es muy larga (máximo 200 letras)';
+  for (const [u, n] of [[x.maps, 'Google Maps'], [x.resena, 'reseñas']] as const) {
+    const t = u.trim();
+    if (t && !/^https:\/\/\S+$/i.test(t)) return `El link de ${n} tiene que empezar con https:// (copialo desde Google y pegalo completo)`;
+    if (t.length > 500) return `El link de ${n} es demasiado largo`;
+  }
+  return null;
+}
+export const guardarNegocio = (db: Db, x: FormNegocio) =>
+  ok(db.from('negocio').upsert({ id: 1, direccion: x.direccion.trim() || null, maps_url: x.maps.trim() || null, resena_url: x.resena.trim() || null, actualizado_at: new Date().toISOString() }, { onConflict: 'id' }));
 export const quitarBarbero = (db: Db, id: string) => ok(db.from('barberos').update({ activo: false }).eq('id', id));
 export const agregarServicio = (db: Db, n: string, precio: string, pct: string, dur: string) =>
   ok(db.from('servicios').insert({ nombre: n.trim(), precio: +precio || 0, comision_pct: +pct || 0, duracion_min: +dur || null }));

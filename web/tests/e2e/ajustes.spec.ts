@@ -231,3 +231,20 @@ test.describe('Dueño: tus cortes se suman solos', () => {
     await expect(page.getByRole('button', { name: 'Mis cortes', exact: true })).toHaveCount(0);
   });
 });
+
+test.describe('Ajustes: ubicación y reseñas del negocio', () => {
+  test('el dueño carga dirección y links; valida https', async ({ page }) => {
+    const log = await entrar(page, 'aj', { 'POST negocio': '' });
+    const h = await abrir(page, 'Ubicación y reseñas');
+    await h.getByLabel('Dirección (como la quieras mostrar)').fill('Av. Belgrano 123, Salta');
+    await h.getByLabel('Link de Google Maps').fill('maps.google.com/abc');
+    await h.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'tiene que empezar con https://' })).toBeVisible();
+    expect(log.bodies).toEqual([]);
+    await h.getByLabel('Link de Google Maps').fill('https://maps.app.goo.gl/abc');
+    await h.getByLabel('Link para dejar reseñas').fill('https://g.page/r/abc/review');
+    await h.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Datos guardados' })).toBeVisible();
+    expect(log.bodies[0]).toMatchObject({ op: 'POST negocio', body: { id: 1, direccion: 'Av. Belgrano 123, Salta', maps_url: 'https://maps.app.goo.gl/abc', resena_url: 'https://g.page/r/abc/review' } });
+  });
+});
