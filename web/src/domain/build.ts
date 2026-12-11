@@ -14,6 +14,9 @@ export function buildAppData(r: RawTables): AppData {
   const ba = r.barberos ?? [], sv = r.servicios ?? [], pr = r.productos ?? [], ing = r.ingresos ?? [];
   const horario: Horario = {};
   for (const h of r.horarios ?? []) (horario[h.dia] ??= []).push([h5(h.desde), h5(h.hasta)]);
+  const horariosBarbero: Record<string, Horario> = {};
+  for (const b of ba) if (b.horario_propio) horariosBarbero[b.id] = {};
+  for (const h of r.horarios_barbero ?? []) if (h.barbero_id in horariosBarbero) (horariosBarbero[h.barbero_id][h.dia] ??= []).push([h5(h.desde), h5(h.hasta)]);
 
   const nombreServicio = (id: string) => sv.find((x) => x.id == id)?.nombre || '';
   const nombreProducto = (id: string) => pr.find((x) => x.id == id)?.nombre || '';
@@ -34,9 +37,10 @@ export function buildAppData(r: RawTables): AppData {
 
   return {
     barberosTodos: ba,
-    barberos: ba.filter((x) => x.activo).map((x) => ({ id: x.id, nombre: x.nombre, slotMin: x.slot_min, userId: x.user_id, comisionPct: x.comision_pct == null ? null : +x.comision_pct, foto: x.foto ?? null })),
+    barberos: ba.filter((x) => x.activo).map((x) => ({ id: x.id, nombre: x.nombre, slotMin: x.slot_min, userId: x.user_id, comisionPct: x.comision_pct == null ? null : +x.comision_pct, foto: x.foto ?? null, horarioPropio: !!x.horario_propio })),
     servicios: sv.filter((x) => x.activo).map((x) => ({ id: x.id, nombre: x.nombre, precio: +x.precio, comisionPct: +x.comision_pct, duracionMin: x.duracion_min })),
     horario,
+    horariosBarbero,
     comisionesBarbero: (r.comisiones_barbero ?? []).map((x) => ({ id: x.id, barberoId: x.barbero_id, servicioId: x.servicio_id, productoId: x.producto_id, pct: +x.pct })),
     clientes: (r.clientes ?? []).map((x) => ({ id: x.id, nombre: x.nombre, telefono: x.telefono || '', preferencias: x.preferencias || '', observaciones: x.observaciones || '', creado: x.created_at || '' })),
     productos: pr.filter((x) => x.activo).map((x) => ({ id: x.id, nombre: x.nombre, categoria: x.categoria, costo: +(x.costo ?? 0), precio: +x.precio, stock: x.stock, stockMin: x.stock_min, comisionPct: +x.comision_pct, proveedorId: x.proveedor_id || '' })),

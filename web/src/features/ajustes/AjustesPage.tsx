@@ -159,7 +159,7 @@ function Avisos({ barbero = false }: { barbero?: boolean }) {
 }
 
 function Disponibilidad({ d }: { d: AppData }) {
-  const [f, setF] = useState(() => Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((x) => { const t = A.textoTramos(d.horario, x); return [x, { abierto: !!t, tramos: t }]; })) as Record<number, { abierto: boolean; tramos: string }>);
+  const [f, setF] = useState(() => A.formHorario(d.horario));
   const { run, ocupado } = useAccion(), { toast } = useFeedback();
   const guardar = () => { const r = A.filasHorario(f); if ('error' in r) return toast(r.error); run(async () => { await A.guardarHorarios(sb, r.filas); return 'Horarios guardados'; }, ['horarios']); };
   return (
@@ -228,6 +228,7 @@ function FichaBarbero({ d, b }: { d: AppData; b: Barbero }) {
         }}><Trash2 size={16} /></button>
       </div>
       <DatosBarbero b={b} />
+      <HorarioPropio d={d} b={b} />
       <div className="flex gap-2">
         <Input aria-label={`% general de ${b.nombre}`} type="number" placeholder="% general (vacío = el del servicio)" className="h-10" value={pct} onChange={(e) => setPct(e.target.value)} />
         <Button variant="outline" className="min-h-10 shrink-0" disabled={ocupado} onClick={() => run(async () => { await A.guardarPctGeneral(sb, b.id, pct); return 'Comisión general guardada'; }, ['barberos'])}>Guardar %</Button>
@@ -243,6 +244,41 @@ function FichaBarbero({ d, b }: { d: AppData; b: Barbero }) {
         <Input aria-label="% de la excepción" type="number" placeholder="%" className="h-10" value={xp} onChange={(e) => setXp(e.target.value)} />
         <Button variant="outline" className="min-h-10" disabled={ocupado} onClick={() => { const er = A.validarExcepcion(xp); if (er) return toast(er); run(async () => { await A.agregarExcepcion(sb, b.id, item, xp); setXp(''); return 'Excepción agregada'; }, ['comisiones_barbero']); }}>+ Excepción</Button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Horario y días de trabajo de UN barbero. Apagado: atiende en el horario general. Encendido: solo en los días y tramos
+ * que se carguen acá (un día sin tramos = ese día no trabaja). La reserva y la agenda lo respetan.
+ */
+function HorarioPropio({ d, b }: { d: AppData; b: Barbero }) {
+  const propio = !!d.horariosBarbero[b.id];
+  const [on, setOn] = useState(propio);
+  const [f, setF] = useState(() => (propio ? A.formHorario(d.horariosBarbero[b.id], true) : A.formHorario(d.horario)));
+  const { run, ocupado } = useAccion(), { toast } = useFeedback();
+  const guardar = () => {
+    const r = A.filasHorario(f); if ('error' in r) return toast(r.error);
+    run(async () => { await A.guardarHorariosBarbero(sb, b.id, on, r.filas); return on ? 'Horario de ' + b.nombre + ' guardado' : b.nombre + ' vuelve al horario general'; }, ['horarios_barbero', 'barberos']);
+  };
+  return (
+    <div className="mb-3 rounded-xl border border-line bg-bg/40 p-3">
+      <label className="flex items-center justify-between gap-3 text-sm font-medium">
+        <span>Horario propio<span className="block text-xs font-normal text-muted">{propio ? A.resumenDias(d.horariosBarbero[b.id]) : 'Usa el horario general de la barbería'}</span></span>
+        <input type="checkbox" role="switch" aria-label={`Horario propio de ${b.nombre}`} className="h-6 w-6 accent-[var(--color-accent)]" checked={on} onChange={(e) => setOn(e.target.checked)} />
+      </label>
+      {on && (
+        <div className="mt-3">
+          <p className="mb-2 text-xs text-muted">Marcá los días que trabaja y escribí sus horarios (ej. 10:00-13:00, 15:00-20:00). Los días sin marcar no atiende.</p>
+          {A.ORDEN_DIAS.map((x) => (
+            <div key={x} className="flex items-center gap-3 border-t border-line py-2 first:border-t-0">
+              <label className="flex w-20 shrink-0 items-center gap-2 text-sm"><input type="checkbox" aria-label={`${b.nombre} trabaja el ${A.DIAS[x]}`} className="h-5 w-5 accent-[var(--color-accent)]" checked={f[x].abierto} onChange={(e) => setF({ ...f, [x]: { ...f[x], abierto: e.target.checked } })} /> {A.DIAS[x]}</label>
+              <Input aria-label={`Horario de ${b.nombre} el ${A.DIAS[x]}`} placeholder="10:00-13:00, 15:00-20:00" className="h-10" value={f[x].tramos} onChange={(e) => setF({ ...f, [x]: { ...f[x], tramos: e.target.value } })} />
+            </div>
+          ))}
+        </div>
+      )}
+      <Button variant="outline" className="mt-3 min-h-10 w-full" disabled={ocupado} onClick={guardar}>{on ? 'Guardar horario de ' + b.nombre : 'Usar el horario general'}</Button>
     </div>
   );
 }

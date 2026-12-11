@@ -10,7 +10,7 @@ import { elegirBarbero, minutosBarbero, nombreBarbero, rango, today, type Agenda
 export type VistaTurnos = 'dia' | 'sem' | 'mes';
 export const ESTADOS: Record<string, string> = { pendiente: 'Pendiente', confirmado: 'Confirmado', atendido: 'Atendido', cancelado: 'Cancelado', ausente: 'Ausente' };
 
-export const agendaCtx = (d: AppData): AgendaCtx => ({ barberos: d.barberos, horario: d.horario, turnos: d.turnos });
+export const agendaCtx = (d: AppData): AgendaCtx => ({ barberos: d.barberos, horario: d.horario, horarioBarbero: d.horariosBarbero, turnos: d.turnos });
 const porFechaHora = (p: Turno, q: Turno) => (p.fecha + p.hora).localeCompare(q.fecha + q.hora);
 
 /** Turnos activos, filtrados por barbero si se eligió uno (tfilt). */

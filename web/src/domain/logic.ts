@@ -104,7 +104,8 @@ export function horarioSemanal(h: Horario): Horario {
 const hm = (x: string) => +x.slice(0, 2) * 60 + +x.slice(3);
 const pad = (n: number) => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
 
-export interface AgendaCtx { barberos: { id: string; slotMin: number }[]; horario: Horario; turnos: Pick<Turno, 'fecha' | 'hora' | 'barberoId' | 'duracionMin'>[] }
+/** `horarioBarbero`: horarios propios (por id de barbero). Si un barbero está acá, solo atiende en ese horario; si no, en el general. */
+export interface AgendaCtx { barberos: { id: string; slotMin: number }[]; horario: Horario; horarioBarbero?: Record<string, Horario>; turnos: Pick<Turno, 'fecha' | 'hora' | 'barberoId' | 'duracionMin'>[] }
 type ServDur = Pick<Servicio, 'duracionMin'>;
 
 /** Minutos por turno del barbero (bmin). */
@@ -113,7 +114,9 @@ export const minutosBarbero = (c: AgendaCtx, b: string) => +(c.barberos.find((y)
 /** Horarios libres de un barbero (slotsB). */
 export function horariosBarbero(c: AgendaCtx, f: string, b: string, ds?: ServDur[]): string[] {
   if (!f || f < today()) return [];
-  const rs = horarioSemanal(c.horario)[new Date(f + 'T00:00:00').getDay()] || [], st = minutosBarbero(c, b);
+  const dia = new Date(f + 'T00:00:00').getDay();
+  // Horario propio: lo que no está cargado es día libre (no hereda los valores por defecto del general).
+  const rs = (b && c.horarioBarbero && b in c.horarioBarbero ? c.horarioBarbero[b][dia] : horarioSemanal(c.horario)[dia]) || [], st = minutosBarbero(c, b);
   const dur = ds && ds.length ? ds.reduce((t, s) => t + (s.duracionMin || st), 0) : st, now = new Date().toTimeString().slice(0, 5);
   const ocupado = c.turnos.filter((t) => t.fecha == f && (t.barberoId || '') == b).map((t) => [hm(t.hora), hm(t.hora) + (+t.duracionMin || st)]);
   const o: string[] = [];

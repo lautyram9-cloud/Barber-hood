@@ -9,9 +9,13 @@ import type { Db } from './turnos';
 export function desdeInfoPublica(info: PublicInfo): { ctx: AgendaCtx; servicios: Servicio[]; barberos: { id: string; nombre: string }[] } {
   const horario: Horario = {};
   info.horarios.forEach((r) => (horario[r.dia] ??= []).push([r.desde.slice(0, 5), r.hasta.slice(0, 5)]));
+  // Barberos con horario propio (etapa 17): solo atienden en el suyo; sin días cargados, no trabajan.
+  const horarioBarbero: Record<string, Horario> = {};
+  for (const b of info.barberos) if (b.propio) horarioBarbero[b.id] = {};
+  (info.horarios_barbero ?? []).forEach((r) => { if (r.b in horarioBarbero) (horarioBarbero[r.b][r.dia] ??= []).push([r.desde.slice(0, 5), r.hasta.slice(0, 5)]); });
   return {
     ctx: {
-      barberos: info.barberos.map((b) => ({ id: b.id, slotMin: b.slot_min })), horario,
+      barberos: info.barberos.map((b) => ({ id: b.id, slotMin: b.slot_min })), horario, horarioBarbero,
       turnos: info.ocupados.map((o) => ({ fecha: o.i.slice(0, 10), hora: o.i.slice(11, 16), barberoId: o.b || '', duracionMin: Math.round((Date.parse(o.f) - Date.parse(o.i)) / 6e4) })),
     },
     servicios: info.servicios.map((s) => ({ id: s.id, nombre: s.nombre, precio: +s.precio, comisionPct: 0, duracionMin: s.dur })),

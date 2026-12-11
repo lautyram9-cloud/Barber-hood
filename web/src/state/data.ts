@@ -9,13 +9,14 @@ import type { AppData, RawTables } from '@/domain/model';
 // pero cada tabla es una consulta independiente: un cambio en vivo recarga solo esa tabla
 // (la versión estable recargaba todo). Además se recarga cada 60 s como respaldo.
 
-interface Spec { table: TableName; owner?: true; order?: string[] }
+interface Spec { table: TableName; owner?: true; order?: string[]; /** Si la tabla todavía no existe en la base (SQL pendiente), se toma como vacía en vez de fallar. */ opcional?: true; sinVivo?: true }
 export const TABLES: Spec[] = [
   { table: 'barberos' }, { table: 'servicios' }, { table: 'productos' }, { table: 'horarios' }, { table: 'turnos' },
   { table: 'ingresos' }, { table: 'gastos', owner: true }, { table: 'liquidaciones' }, { table: 'adelantos' }, { table: 'asistencia' },
   { table: 'mov_stock', owner: true }, { table: 'dueno_mov', owner: true }, { table: 'comisiones_barbero' }, { table: 'clientes' },
   { table: 'turno_items', order: ['turno_id', 'servicio_id'] }, // no tiene columna id
   { table: 'cajas', owner: true }, { table: 'caja_mov', owner: true }, { table: 'proveedores', owner: true },
+  { table: 'horarios_barbero', opcional: true, sinVivo: true }, // etapa 17
 ];
 
 const REFRESH_MS = 60_000;
@@ -28,7 +29,7 @@ export function useAppData(owner: boolean) {
   const results = useQueries({
     queries: specs.map((s) => ({
       queryKey: tableKey(s.table),
-      queryFn: () => fetchAll(s.table, s.order),
+      queryFn: () => fetchAll(s.table, s.order).catch((e: { code?: string }) => { if (s.opcional && (e.code == '42P01' || e.code == 'PGRST205')) return []; throw e; }),
       refetchInterval: REFRESH_MS,
       staleTime: 5_000,
     })),
@@ -48,7 +49,7 @@ export function useAppData(owner: boolean) {
   useEffect(() => {
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
     let ch = sb.channel('bh-next');
-    for (const s of specs) {
+    for (const s of specs.filter((x) => !x.sinVivo)) {
       ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: s.table }, () => {
         clearTimeout(timers.get(s.table));
         timers.set(s.table, setTimeout(() => {
