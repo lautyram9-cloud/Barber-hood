@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { Bell, BellOff, CalendarClock, Camera, Download, History, LogOut, Pencil, Scissors, Send, ShieldCheck, Trash2, Upload, Users } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Bell, BellOff, CalendarClock, MapPin, Camera, Download, History, LogOut, Pencil, Scissors, Send, ShieldCheck, Trash2, Upload, Users } from 'lucide-react';
 import type { AppData, Barbero, Servicio } from '@/domain/model';
 import * as L from '@/domain/logic';
 import * as A from '@/domain/ajustes';
@@ -15,7 +15,7 @@ import { tableKey } from '@/state/data';
 import { PageHeader } from '@/components/PageHeader';
 import { Button, Card, Empty, Row } from '@/components/ui';
 import { Field, Input, Select, Sheet } from '@/components/ui/form';
-import type { CostosDueno, TableName } from '@/lib/database.types';
+import type { CostosDueno, Negocio, TableName } from '@/lib/database.types';
 
 const fmt = L.formatoPesos;
 const instalada = () => (navigator as Navigator & { standalone?: boolean }).standalone || matchMedia?.('(display-mode: standalone)').matches;
@@ -81,12 +81,48 @@ export function AjustesPage({ d, email, owner, me = null, onSignOut }: { d: AppD
       {(owner || me) && <Avisos barbero={!owner} />}
       {owner && (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+          <Plegable title="Ubicación y reseñas" resumen="Dirección, Google Maps y link para reseñar" icono={<MapPin size={18} />}><NegocioForm /></Plegable>
           <Plegable title="Disponibilidad" resumen="Días y horarios de atención" icono={<CalendarClock size={18} />}><Disponibilidad d={d} /></Plegable>
           <Plegable title="Barberos y comisión" resumen={`${d.barberos.length} ${d.barberos.length == 1 ? 'barbero' : 'barberos'} · fotos y comisiones`} icono={<Users size={18} />}><Barberos d={d} /></Plegable>
           <Plegable title="Servicios y comisión" resumen={`${d.servicios.length} ${d.servicios.length == 1 ? 'servicio' : 'servicios'} con precio y comisión`} icono={<Scissors size={18} />}><Servicios d={d} /></Plegable>
         </div>
       )}
       {aud && <Auditoria d={d} onClose={() => setAud(false)} />}
+    </div>
+  );
+}
+
+/**
+ * Dirección y links que se muestran en la página de reservas ("Dónde estamos" y "Dejanos tu reseña").
+ * Se leen y guardan aparte del resto de los datos: si la base todavía no tiene la tabla (etapa 16), solo avisa acá.
+ */
+function NegocioForm() {
+  const q = useQuery({
+    queryKey: ['negocio'],
+    queryFn: async () => { const r = await sb.from('negocio').select('direccion,maps_url,resena_url').eq('id', 1).maybeSingle(); if (r.error) throw r.error; return (r.data ?? { direccion: null, maps_url: null, resena_url: null }) as Negocio; },
+    retry: false,
+  });
+  if (q.error) return <p className="text-sm text-warn">Esta función todavía no está activada en la base. Falta ejecutar <b>supabase/etapa16-negocio.sql</b> en Supabase.</p>;
+  if (!q.data) return <p className="text-sm text-muted">Cargando…</p>;
+  return <NegocioCampos inicial={q.data} />;
+}
+function NegocioCampos({ inicial }: { inicial: Negocio }) {
+  const [x, setX] = useState<A.FormNegocio>({ direccion: inicial.direccion ?? '', maps: inicial.maps_url ?? '', resena: inicial.resena_url ?? '' });
+  const { run, ocupado } = useAccion(), { toast } = useFeedback();
+  const qc = useQueryClient();
+  const guardar = () => { const e = A.validarNegocio(x); if (e) return toast(e); run(async () => { await A.guardarNegocio(sb, x); qc.invalidateQueries({ queryKey: ['negocio'] }); return 'Datos guardados'; }, []); };
+  const abrir = (u: string) => /^https:\/\/\S+$/i.test(u.trim()) && <a href={u.trim()} target="_blank" rel="noopener noreferrer" className="text-xs text-accent underline-offset-2 hover:underline">Probar el link</a>;
+  return (
+    <div>
+      <p className="mb-3 text-xs text-muted">Se muestran en la página de reservas. Lo que dejes vacío no aparece.</p>
+      <Field label="Dirección (como la quieras mostrar)">{(id) => <Input id={id} placeholder="Ej. Av. Belgrano 123, Salta" value={x.direccion} onChange={(e) => setX({ ...x, direccion: e.target.value })} />}</Field>
+      <Field label="Link de Google Maps" hint={<>En Google Maps buscá tu barbería → Compartir → Copiar link. {abrir(x.maps)}</>}>
+        {(id) => <Input id={id} type="url" inputMode="url" placeholder="https://maps.app.goo.gl/…" value={x.maps} onChange={(e) => setX({ ...x, maps: e.target.value })} />}
+      </Field>
+      <Field label="Link para dejar reseñas" hint={<>En tu perfil de Google Business → "Pedir reseñas" → copiar el link. {abrir(x.resena)}</>}>
+        {(id) => <Input id={id} type="url" inputMode="url" placeholder="https://g.page/r/…/review" value={x.resena} onChange={(e) => setX({ ...x, resena: e.target.value })} />}
+      </Field>
+      <Button className="w-full" disabled={ocupado} onClick={guardar}>Guardar</Button>
     </div>
   );
 }

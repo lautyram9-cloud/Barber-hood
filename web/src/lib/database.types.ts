@@ -56,4 +56,8 @@ export interface PublicInfo {
   servicios: { id: string; nombre: string; precio: Num; dur: number | null }[];
   horarios: { dia: number; desde: string; hasta: string }[];
   ocupados: { i: string; f: string; b: string | null }[];
+  /** Datos del negocio que carga el dueño (etapa 16). Puede faltar si la base todavía no lo tiene. */
+  negocio?: Negocio | null;
 }
+/** Dirección y links del negocio para la página de reservas. */
+export interface Negocio { direccion: string | null; maps_url: string | null; resena_url: string | null }

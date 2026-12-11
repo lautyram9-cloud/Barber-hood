@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, Check, CheckCircle2, Clock, Loader2, Scissors, Users } from 'lucide-react';
+import { CalendarDays, Check, CheckCircle2, Clock, Loader2, MapPin, Scissors, Star, UserPlus, Users } from 'lucide-react';
 import type { PublicInfo } from '@/lib/database.types';
 import * as L from '@/domain/logic';
 import * as R from '@/domain/reserva';
@@ -13,10 +13,36 @@ import { Problem } from '@/features/StatusScreens';
 
 /** Reserva pública para clientes (link #reservar). Sin login: solo public_info y reservar_publico. */
 export function ReservaPublica() {
+  const [nuevo, setNuevo] = useState(0);
   const q = useQuery({ queryKey: ['public_info'], queryFn: () => rpc<PublicInfo>('public_info'), refetchInterval: 60_000 });
   if (q.error) return <Problem title="No se pudo cargar la reserva" actions={<Button onClick={() => q.refetch()}>Reintentar</Button>}>Revisá tu conexión e intentá de nuevo.</Problem>;
   if (!q.data) return <div className="flex min-h-dvh items-center justify-center text-sm text-muted"><Loader2 className="mr-2 animate-spin text-accent" size={18} /> Cargando…</div>;
-  return <Formulario info={q.data} />;
+  // `key`: al pedir "otro turno" el formulario arranca limpio. Se vuelve a leer la disponibilidad para que el horario recién reservado ya no aparezca.
+  return <Formulario key={nuevo} info={q.data} onOtro={() => { setNuevo((n) => n + 1); q.refetch(); scrollTo(0, 0); }} />;
+}
+
+/** "Dónde estamos" (Google Maps) y "Dejanos tu reseña": solo lo que el dueño cargó. */
+function Ubicacion({ info, compacto = false }: { info: PublicInfo; compacto?: boolean }) {
+  const n = R.datosNegocio(info.negocio);
+  if (!n) return null;
+  const boton = 'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-line-strong px-4 text-sm font-medium transition hover:bg-surface-2';
+  return (
+    <section aria-label="Ubicación y reseñas" className={cx('rounded-3xl border border-line bg-surface/80 p-5 text-left backdrop-blur', compacto && 'mt-4 p-4')}>
+      {(n.direccion || n.maps) && (
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent"><MapPin size={18} /></span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">Dónde estamos</p>
+            {n.direccion && <p className="text-sm text-muted">{n.direccion}</p>}
+          </div>
+        </div>
+      )}
+      <div className={cx('flex flex-wrap gap-2', (n.direccion || n.maps) && 'mt-3')}>
+        {n.maps && <a href={n.maps} target="_blank" rel="noopener noreferrer" className={boton}><MapPin size={16} /> Cómo llegar</a>}
+        {n.resena && <a href={n.resena} target="_blank" rel="noopener noreferrer" className={boton}><Star size={16} className="text-warn" /> Dejanos tu reseña</a>}
+      </div>
+    </section>
+  );
 }
 
 function Paso({ n, titulo, extra, children }: { n: number; titulo: string; extra?: ReactNode; children: ReactNode }) {
@@ -32,7 +58,7 @@ function Paso({ n, titulo, extra, children }: { n: number; titulo: string; extra
   );
 }
 
-function Formulario({ info }: { info: PublicInfo }) {
+function Formulario({ info, onOtro }: { info: PublicInfo; onOtro(): void }) {
   const { ctx, servicios, barberos } = useMemo(() => R.desdeInfoPublica(info), [info]);
   const [nombre, setNombre] = useState(''), [tel, setTel] = useState(''), [notas, setNotas] = useState('');
   const [sel, setSel] = useState<string[]>([]), [barbero, setBarbero] = useState(''), [fecha, setFecha] = useState(() => L.proximoDiaAbierto(ctx)), [horaSel, setHora] = useState('');
@@ -66,6 +92,12 @@ function Formulario({ info }: { info: PublicInfo }) {
             <p className="text-muted">{R.diaLargo(listo.fecha)} · {listo.hora} · con {nombreDe(listo.barbero)}</p>
           </div>
         </div>
+        <div className="mt-4 rounded-2xl border border-accent/30 bg-accent/[0.06] p-4 text-left">
+          <p className="flex items-center gap-2 text-sm font-semibold"><UserPlus size={16} className="text-accent" /> ¿Querés un turno para otra persona?</p>
+          <p className="mt-1 text-sm text-muted">Podés pedir otro turno para un familiar o un amigo. Cargá su nombre y su teléfono, así la barbería lo confirma con esa persona.</p>
+          <Button className="mt-3 w-full" onClick={onOtro}><UserPlus size={16} /> Pedir un turno para otra persona</Button>
+        </div>
+        <Ubicacion info={info} compacto />
       </div>
     </div>
   );
@@ -139,6 +171,7 @@ function Formulario({ info }: { info: PublicInfo }) {
         </Paso>
 
         <Paso n={4} titulo="Tus datos">
+          <p className="-mt-2 mb-3 text-xs text-muted">¿Es para otra persona? Poné su nombre y su teléfono.</p>
           <div className="grid gap-x-3 sm:grid-cols-2">
             <Field label="Tu nombre">{(id) => <Input id={id} autoComplete="name" value={nombre} onChange={(e) => setNombre(e.target.value)} />}</Field>
             <Field label="Tu teléfono">{(id) => <Input id={id} type="tel" inputMode="tel" autoComplete="tel" placeholder="Ej. 387 4123456" value={tel} onChange={(e) => setTel(e.target.value)} />}</Field>
@@ -146,6 +179,7 @@ function Formulario({ info }: { info: PublicInfo }) {
           <Field label="Comentario (opcional)">{(id) => <Textarea id={id} value={notas} onChange={(e) => setNotas(e.target.value)} />}</Field>
         </Paso>
         <p className="text-center text-xs text-subtle">Tu turno queda pendiente hasta que la barbería lo confirme.</p>
+        <Ubicacion info={info} />
       </div>
 
       {/* Resumen fijo abajo con el botón */}

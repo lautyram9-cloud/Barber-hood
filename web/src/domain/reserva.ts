@@ -49,3 +49,13 @@ export function partesDia(f: string) { const d = aFecha(f); return { semana: SEM
 export function diaLargo(f: string) { const d = aFecha(f); return `${SEMANA_LARGA[d.getDay()]} ${d.getDate()} de ${MESES_LARGOS[d.getMonth()]}`; }
 /** '2026-11-20' → 'vie 20/11' */
 export function diaCorto(f: string) { const d = aFecha(f); return `${SEMANA[d.getDay()]} ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; }
+
+// ---------- Datos del negocio (ubicación y reseñas) ----------
+/** Solo se aceptan links https (el dueño los carga, pero la página es pública: nunca se renderiza otra cosa). */
+export const enlaceSeguro = (u: string | null | undefined) => (typeof u == 'string' && /^https:\/\/\S+$/i.test(u.trim()) && u.trim().length <= 500 ? u.trim() : null);
+/** Lo que se muestra del negocio en la reserva: solo lo que está cargado y es válido. null si no hay nada. */
+export function datosNegocio(n: { direccion?: string | null; maps_url?: string | null; resena_url?: string | null } | null | undefined) {
+  if (!n) return null;
+  const direccion = (n.direccion ?? '').trim().slice(0, 200) || null, maps = enlaceSeguro(n.maps_url), resena = enlaceSeguro(n.resena_url);
+  return direccion || maps || resena ? { direccion, maps, resena } : null;
+}

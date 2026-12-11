@@ -262,3 +262,76 @@ test.describe('costos solo para el dueño (etapa 11)', () => {
     expect(log.selects.ingresos).not.toMatch(/(^|,)(\*|costo_unit)(,|$)/);
   });
 });
+
+test('#reservar: la dirección limpia /reservar/ lleva a la reserva, y la vieja #reservar sigue andando', async ({ page, request }) => {
+  await page.clock.setFixedTime(NOW);
+  const info = {
+    barberos: DATA.barberos!.filter((b) => b.activo).map((b) => ({ id: b.id, nombre: b.nombre, slot_min: b.slot_min })),
+    servicios: DATA.servicios!.filter((s) => s.activo).map((s) => ({ id: s.id, nombre: s.nombre, precio: s.precio, dur: s.duracion_min })),
+    horarios: DATA.horarios!.map((h) => ({ dia: h.dia, desde: h.desde, hasta: h.hasta })), ocupados: [],
+  };
+  await mockSupabase(page, DATA, OWNER, NOW, { 'rpc public_info': info });
+  await page.goto('reservar/');
+  await expect(page.getByRole('heading', { name: 'Reservá tu turno' })).toBeVisible();
+  await expect(page).toHaveURL(/\/Barber-hood\/#reservar$/);
+  // La vista previa al compartir sale de las etiquetas de la página corta (el programa de WhatsApp no ejecuta JavaScript).
+  const html = await (await request.get('reservar/')).text();
+  expect(html).toContain('property="og:title" content="Reservá tu turno · Barber Hood"');
+  expect(html).toMatch(/property="og:image" content="https:\/\/[^"]+\/icon-512\.png"/);
+  await page.goto('#reservar'); // la dirección vieja
+  await expect(page.getByRole('heading', { name: 'Reservá tu turno' })).toBeVisible();
+});
+
+test.describe('#reservar: pantalla final y datos del negocio', () => {
+  const infoBase = () => ({
+    barberos: DATA.barberos!.filter((b) => b.activo).map((b) => ({ id: b.id, nombre: b.nombre, slot_min: b.slot_min })),
+    servicios: DATA.servicios!.filter((s) => s.activo).map((s) => ({ id: s.id, nombre: s.nombre, precio: s.precio, dur: s.duracion_min })),
+    horarios: DATA.horarios!.map((h) => ({ dia: h.dia, desde: h.desde, hasta: h.hasta })), ocupados: [] as unknown[],
+  });
+  async function reservar(page: Page, info: object) {
+    await page.clock.setFixedTime(NOW);
+    await mockSupabase(page, DATA, OWNER, NOW, { 'rpc public_info': info, 'rpc reservar_publico': 'tur-nuevo' });
+    await page.goto('#reservar');
+    await page.getByLabel('Tu nombre').fill('Ana');
+    await page.getByLabel('Tu teléfono').fill('3874123456');
+    await page.getByRole('button', { name: new RegExp('^' + DATA.servicios!.filter((s) => s.activo)[0].nombre + ' ·') }).click();
+    await page.getByRole('group', { name: 'Horarios' }).getByRole('button').first().click();
+    await page.getByRole('button', { name: 'Solicitar turno' }).click();
+    await expect(page.getByRole('heading', { name: '¡Solicitud enviada!' })).toBeVisible();
+  }
+
+  test('al terminar avisa que se puede pedir turno para otra persona y deja empezar de cero', async ({ page }) => {
+    await reservar(page, infoBase());
+    await expect(page.getByText('¿Querés un turno para otra persona?')).toBeVisible();
+    await page.getByRole('button', { name: 'Pedir un turno para otra persona' }).click();
+    await expect(page.getByRole('heading', { name: 'Reservá tu turno' })).toBeVisible();
+    await expect(page.getByLabel('Tu nombre'), 'el formulario arranca limpio').toHaveValue('');
+    await expect(page.getByLabel('Tu teléfono')).toHaveValue('');
+    await expect(page.getByText('¿Es para otra persona? Poné su nombre y su teléfono.')).toBeVisible();
+  });
+
+  test('ubicación y reseñas: solo lo cargado, con links https que abren en otra pestaña', async ({ page }) => {
+    await reservar(page, { ...infoBase(), negocio: { direccion: 'Av. Belgrano 123, Salta', maps_url: 'https://maps.app.goo.gl/abc', resena_url: 'javascript:alert(1)' } });
+    const bloque = page.getByRole('region', { name: 'Ubicación y reseñas' });
+    await expect(bloque).toContainText('Av. Belgrano 123, Salta');
+    const mapa = bloque.getByRole('link', { name: 'Cómo llegar' });
+    await expect(mapa).toHaveAttribute('href', 'https://maps.app.goo.gl/abc');
+    await expect(mapa).toHaveAttribute('target', '_blank');
+    await expect(mapa).toHaveAttribute('rel', /noopener/);
+    await expect(bloque.getByRole('link', { name: 'Dejanos tu reseña' }), 'un link que no es https no se muestra').toHaveCount(0);
+  });
+
+  test('sin datos del negocio no aparece el bloque (ni en el formulario ni al terminar)', async ({ page }) => {
+    await reservar(page, infoBase());
+    await expect(page.getByRole('region', { name: 'Ubicación y reseñas' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Pedir un turno para otra persona' }).click();
+    await expect(page.getByRole('heading', { name: 'Reservá tu turno' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Ubicación y reseñas' })).toHaveCount(0);
+  });
+
+  test('con solo la reseña cargada aparece únicamente ese botón', async ({ page }) => {
+    await reservar(page, { ...infoBase(), negocio: { direccion: null, maps_url: null, resena_url: 'https://g.page/r/abc/review' } });
+    await expect(page.getByRole('region', { name: 'Ubicación y reseñas' }).getByRole('link', { name: 'Dejanos tu reseña' })).toHaveAttribute('href', 'https://g.page/r/abc/review');
+    await expect(page.getByRole('link', { name: 'Cómo llegar' })).toHaveCount(0);
+  });
+});

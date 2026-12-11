@@ -69,6 +69,15 @@ y reserva pública `#reservar`.
 
 ## Lo que falta (en este orden)
 
+**Mejoras de la página de reservas (pedido del dueño, en partes):**
+- HECHO (PR #20): dirección limpia `/Barber-hood/reservar/` (la vieja `#reservar` sigue andando); pantalla final con aviso de "turno para
+  otra persona" y botón para empezar de cero; bloque "Dónde estamos" (dirección + Cómo llegar) y "Dejanos tu reseña". Se cargan en
+  Ajustes → Ubicación y reseñas. Requiere `supabase/etapa16-negocio.sql` (tabla `negocio` + `public_info`); sin ese SQL la reserva
+  funciona igual y Ajustes avisa que falta. La tabla `negocio` todavía NO está en la copia de seguridad.
+- PENDIENTE (parte B): horario y días de trabajo POR BARBERO (Ajustes) respetados por la reserva. Plan: `barberos.horario_propio` +
+  tabla `horarios_barbero`, RPC `guardar_horarios_barbero`, `public_info` con sus horarios, `reservar_publico` validando por barbero,
+  y `horariosBarbero` (logic.ts) usando el horario propio si existe. Incluir también estas tablas en la copia de seguridad.
+
 **Pedido del dueño en 5 partes (en curso):**
 1. HECHO (PR parte 1): pestaña **Sueldos** (= Comisiones + Barberos; `#/bar` y `#/com` redirigen), editar nombre/minutos/usuario
    del barbero y editar servicios, cuadros con dinero resaltados (`Kpi` con `data-dinero`), + ordenado por demanda (90 días).
