@@ -81,6 +81,11 @@ y reserva pública `#reservar`.
   nuevos. Sin ese SQL la app sigue andando (la tabla se lee como opcional y sin tiempo real). PENDIENTE: `negocio` y `horarios_barbero`
   aún NO están en la copia de seguridad (`TABLAS_RESPALDO` y `restaurar_respaldo` deben cambiarse juntos); el barbero no edita su
   propio horario (solo el dueño); no hay bloqueos por fecha (vacaciones).
+- HECHO (PR "propina y cambio de servicio"): al cobrar un turno (detalle del turno) hay "Propina (opcional)" y "El cliente cambió el servicio"
+  (lista de servicios con precio actual). Requiere `supabase/etapa18-cobrar-propina-servicio.sql` (nueva `cobrar_turno(turno, medio, servicios, propina)`;
+  la propina es un ingreso "Propina" con comisión 100% para el barbero, medio de pago del cobro). Sin el SQL el cobro común sigue andando y
+  con extras avisa que falta la etapa 18. También se arregló `Sheet` (form.tsx): el efecto dependía de `onClose` y re-enfocaba la ventana en
+  cada tecla, cerrando el teclado en el celular (ej. Monto de adelantos); ahora corre una sola vez (test de foco en comisiones.spec).
 
 **Pedido del dueño en 5 partes (en curso):**
 1. HECHO (PR parte 1): pestaña **Sueldos** (= Comisiones + Barberos; `#/bar` y `#/com` redirigen), editar nombre/minutos/usuario

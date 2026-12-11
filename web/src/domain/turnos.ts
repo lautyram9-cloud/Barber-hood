@@ -89,7 +89,28 @@ export async function crearTurno(db: Db, c: AgendaCtx, x: NuevoTurno) {
 
 export const cambiarEstado = (db: Db, id: string, estado: string, notas: string) => ok(db.from('turnos').update({ estado, notas: notas || null }).eq('id', id));
 export const guardarNota = (db: Db, id: string, notas: string) => ok(db.from('turnos').update({ notas: notas || null }).eq('id', id));
-export const cobrarTurno = (db: Db, id: string, medio: string) => ok(db.rpc('cobrar_turno', { p_turno: id, p_medio: medio || 'efectivo' }));
+/** Propina escrita por el usuario → monto (0 si está vacía) o el error a mostrar. */
+export function validarPropina(txt: string): { monto: number } | { error: string } {
+  const s = txt.trim().replace(',', '.');
+  if (!s) return { monto: 0 };
+  const n = Number(s);
+  return Number.isFinite(n) && n >= 0 && n <= 10000000 ? { monto: Math.round(n * 100) / 100 } : { error: 'La propina tiene que ser un número (ej. 500)' };
+}
+/**
+ * Cobra el turno. `servicios` (ids) solo se manda si el cliente cambió el servicio, y `propina` solo si hay:
+ * así el cobro común sigue andando igual aunque la base no tenga todavía la etapa 18.
+ */
+export async function cobrarTurno(db: Db, id: string, medio: string, extra: { servicios?: string[]; propina?: number } = {}) {
+  const usa = !!(extra.servicios?.length || extra.propina);
+  const r = await db.rpc('cobrar_turno', { p_turno: id, p_medio: medio || 'efectivo', ...(extra.servicios?.length ? { p_servicios: extra.servicios } : {}), ...(extra.propina ? { p_propina: extra.propina } : {}) });
+  if (r.error) {
+    const e = r.error as { code?: string; message?: string };
+    // Base sin la etapa 18: la función vieja no acepta propina ni cambio de servicio.
+    if (usa && (e.code == 'PGRST202' || /could not find the function/i.test(e.message || ''))) throw new Error('Para cobrar con propina o cambiando el servicio falta ejecutar la etapa 18 en Supabase');
+    throw r.error;
+  }
+  return r.data;
+}
 export const reprogramar = (db: Db, id: string, fecha: string, hora: string, barbero: string) =>
   ok(db.from('turnos').update({ inicio: fecha + 'T' + hora + ':00', barbero_id: barbero || null }).eq('id', id));
 export const asignarme = (db: Db, c: AgendaCtx, id: string, me: string) => ok(db.from('turnos').update({ barbero_id: me, duracion_min: minutosBarbero(c, me) }).eq('id', id));

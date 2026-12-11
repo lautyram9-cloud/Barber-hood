@@ -31,7 +31,11 @@ test('liquidar con confirmación, adelanto y comprobante', async ({ page }) => {
   expect(log.bodies[0]).toEqual({ op: 'rpc liquidar_comisiones', body: { p_barbero: b.id, p_hasta: p.hasta, p_medio: 'transferencia' } });
   const ad = await abrir(page, 'Adelantos a barberos');
   await ad.getByLabel('Barbero').selectOption(b.id);
-  await ad.getByLabel('Monto').fill('5000');
+  // Teclado: al escribir número por número el campo no puede perder el foco (en el celular cerraba el teclado).
+  await ad.getByLabel('Monto').click();
+  await ad.getByLabel('Monto').pressSequentially('5000');
+  await expect(ad.getByLabel('Monto')).toBeFocused();
+  await expect(ad.getByLabel('Monto')).toHaveValue('5000');
   await ad.getByRole('button', { name: 'Registrar adelanto' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Adelanto registrado' })).toBeVisible();
   expect(log.bodies[1]).toEqual({ op: 'POST adelantos', body: { barbero_id: b.id, monto: 5000, nota: null, medio_pago: 'efectivo' }, query: '' });
