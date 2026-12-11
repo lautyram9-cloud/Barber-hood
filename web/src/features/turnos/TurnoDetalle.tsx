@@ -18,6 +18,9 @@ export function TurnoDetalle({ d, t, owner, me, onClose }: { d: AppData; t: Turn
   const { confirmar, toast } = useFeedback();
   const [notas, setNotas] = useState(t.notas);
   const [medio, setMedio] = useState('efectivo');
+  const [propina, setPropina] = useState('');
+  const [cambia, setCambia] = useState(false);
+  const [elegidos, setElegidos] = useState<string[]>(t.servicioIds);
   const [rd, setRd] = useState(t.fecha);
   const [rb, setRb] = useState(t.barberoId); // igual que la versión estable: arranca con el barbero actual
   const c = useMemo(() => T.agendaCtx(d), [d]);
@@ -31,6 +34,12 @@ export function TurnoDetalle({ d, t, owner, me, onClose }: { d: AppData; t: Turn
   const estado = async (e: string) => {
     if (e != 'confirmado' && !(await confirmar({ titulo: e == 'ausente' ? '¿Marcar como ausente?' : t.estado == 'pendiente' ? '¿Rechazar la solicitud?' : '¿Cancelar el turno?', texto: `${t.cliente} · ${t.fecha.slice(5)} ${t.hora}`, accion: e == 'ausente' ? 'Marcar ausente' : t.estado == 'pendiente' ? 'Rechazar' : 'Cancelar turno', peligro: true }))) return;
     hacer(() => T.cambiarEstado(sb, t.id, e, notas), T.textoEstado(e));
+  };
+  const cobrar = () => {
+    const pr = T.validarPropina(propina); if ('error' in pr) return toast(pr.error);
+    if (cambia && !elegidos.length) return toast('Elegí al menos un servicio');
+    const mismos = elegidos.length == t.servicioIds.length && elegidos.every((x) => t.servicioIds.includes(x));
+    hacer(() => T.cobrarTurno(sb, t.id, medio, { servicios: cambia && !mismos ? elegidos : undefined, propina: pr.monto }), pr.monto ? 'Cobrado con propina' : 'Cobrado');
   };
   const reprog = () => { if (!rd || !hora) return toast('Elegí fecha y horario'); hacer(() => T.reprogramar(sb, t.id, rd, hora, rb), 'Turno reprogramado'); };
 
@@ -54,8 +63,21 @@ export function TurnoDetalle({ d, t, owner, me, onClose }: { d: AppData; t: Turn
         <>
           <div className="rounded-2xl border border-line bg-bg/60 p-4">
             <Field label="Medio de pago">{(id) => <Select id={id} value={medio} onChange={(e) => setMedio(e.target.value)}>{MEDIOS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>}</Field>
+            <Field label="Propina (opcional)">{(id) => <Input id={id} type="number" inputMode="decimal" placeholder="0" value={propina} onChange={(e) => setPropina(e.target.value)} />}</Field>
+            <label className="mb-3 flex items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5 accent-[var(--color-accent)]" checked={cambia} onChange={(e) => setCambia(e.target.checked)} /> El cliente cambió el servicio</label>
+            {cambia && (
+              <div role="group" aria-label="Servicios realizados" className="mb-3 grid gap-1">
+                {d.servicios.map((s) => (
+                  <label key={s.id} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2 text-sm">
+                    <input type="checkbox" className="h-5 w-5 accent-[var(--color-accent)]" checked={elegidos.includes(s.id)} onChange={(e) => setElegidos(e.target.checked ? [...elegidos, s.id] : elegidos.filter((x) => x != s.id))} />
+                    <span className="flex-1">{s.nombre}</span><span className="num text-muted">{L.formatoPesos(s.precio)}</span>
+                  </label>
+                ))}
+                <p className="text-xs text-muted">Se cobra con los precios actuales de la lista.</p>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-2">
-              <Button className="col-span-2 h-12" disabled={ocupado} onClick={() => hacer(() => T.cobrarTurno(sb, t.id, medio), 'Cobrado')}>Cobrar</Button>
+              <Button className="col-span-2 h-12" disabled={ocupado} onClick={cobrar}>Cobrar</Button>
               {t.estado == 'pendiente' && <Button variant="outline" className="col-span-2" disabled={ocupado} onClick={() => estado('confirmado')}>Confirmar</Button>}
               <Button variant="outline" disabled={ocupado} onClick={() => estado('ausente')}>Ausente</Button>
               <Button variant="outline" className="text-ko" disabled={ocupado} onClick={() => estado('cancelado')}>{t.estado == 'pendiente' ? 'Rechazar' : 'Cancelar'}</Button>

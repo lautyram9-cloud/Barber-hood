@@ -103,3 +103,30 @@ test('barbero: ve sus turnos y los libres, y se asigna uno', async ({ page }) =>
   expect(log.bodies).toEqual([{ op: 'PATCH turnos', body: { barbero_id: ME, duracion_min: D.barberos[0].slotMin }, query: '?id=eq.tur-libre' }]);
   for (const t of ['gastos', 'cajas', 'dueno_mov']) expect(log.tables).not.toContain(t);
 });
+
+test('cobrar: con propina y cambiando el servicio en el momento', async ({ page }) => {
+  const log = await entrar(page, OWNER, DATA, { 'PATCH turnos': '', 'rpc cobrar_turno': 2 });
+  await page.locator('main').getByRole('button', { name: /Pendiente Test/ }).first().click();
+  const hoja = page.getByRole('dialog', { name: 'Pendiente Test' });
+  await hoja.getByLabel('Propina (opcional)').fill('-5');
+  await hoja.getByRole('button', { name: 'Cobrar' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'La propina tiene que ser un número' })).toBeVisible();
+  expect(log.bodies).toEqual([]);
+  await hoja.getByLabel('Propina (opcional)').fill('500');
+  await hoja.getByLabel('El cliente cambió el servicio').check();
+  const g = hoja.getByRole('group', { name: 'Servicios realizados' });
+  await g.getByRole('checkbox', { name: new RegExp('^' + D.servicios[1].nombre + ' \\$') }).check();
+  await hoja.getByRole('button', { name: 'Cobrar' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Cobrado con propina' })).toBeVisible();
+  expect(log.bodies.at(-1)).toMatchObject({ op: 'rpc cobrar_turno', body: { p_turno: 'tur-pend', p_medio: 'efectivo', p_servicios: [D.servicios[0].id, D.servicios[1].id], p_propina: 500 } });
+});
+
+test('cobrar sin tocar nada: manda lo mismo que antes (sin propina ni servicios)', async ({ page }) => {
+  const log = await entrar(page, OWNER, DATA, { 'PATCH turnos': '', 'rpc cobrar_turno': 1 });
+  await page.locator('main').getByRole('button', { name: /Pendiente Test/ }).first().click();
+  const hoja = page.getByRole('dialog', { name: 'Pendiente Test' });
+  await hoja.getByLabel('El cliente cambió el servicio').check();
+  await hoja.getByRole('button', { name: 'Cobrar' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Cobrado' })).toBeVisible();
+  expect(log.bodies.at(-1)).toEqual({ op: 'rpc cobrar_turno', body: { p_turno: 'tur-pend', p_medio: 'efectivo' } });
+});

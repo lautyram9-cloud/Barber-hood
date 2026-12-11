@@ -31,13 +31,17 @@ export function Chip({ on, children, ...p }: { on?: boolean; children: ReactNode
 /** Panel: hoja desde abajo en el celular, ventana centrada en pantallas grandes. Escape cierra. */
 export function Sheet({ title, onClose, children, footer }: { title: ReactNode; onClose(): void; children: ReactNode; footer?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  // onClose cambia en cada render del padre: se guarda en una ref para que el efecto corra UNA sola vez.
+  // (Antes volvía a enfocar la ventana en cada tecla y cerraba el teclado del celular.)
+  const cerrar = useRef(onClose);
+  cerrar.current = onClose;
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && cerrar.current();
     addEventListener('keydown', k);
     ref.current?.focus();
     const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
     return () => { removeEventListener('keydown', k); document.body.style.overflow = prev; };
-  }, [onClose]);
+  }, []);
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}>
       <button className="backdrop-enter absolute inset-0 bg-black/70 backdrop-blur-[2px]" aria-hidden="true" tabIndex={-1} onClick={onClose} />
